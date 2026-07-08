@@ -7,7 +7,7 @@ const config = {
 	semi: true,
 	singleQuote: true,
 	tabWidth: 4,
-	trailingComma: "es5",
+	trailingComma: 'es5',
 	useTabs: true,
 };
 

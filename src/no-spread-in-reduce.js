@@ -25,10 +25,10 @@
  */
 function isNode(value) {
 	return (
-		typeof value === "object" &&
+		typeof value === 'object' &&
 		value !== null &&
-		"type" in value &&
-		typeof value.type === "string"
+		'type' in value &&
+		typeof value.type === 'string'
 	);
 }
 
@@ -47,13 +47,13 @@ function walk(node, visitor) {
 
 	// Keys we NEVER follow because they point to parents, metadata, or tokens
 	const BLOCKLIST = new Set([
-		"parent",
-		"loc",
-		"range",
-		"tokens",
-		"comments",
-		"leadingComments",
-		"trailingComments",
+		'parent',
+		'loc',
+		'range',
+		'tokens',
+		'comments',
+		'leadingComments',
+		'trailingComments',
 	]);
 
 	while (stack.length) {
@@ -65,9 +65,9 @@ function walk(node, visitor) {
 
 		// Skip going into nested functions
 		if (
-			current.type === "FunctionExpression" ||
-			current.type === "ArrowFunctionExpression" ||
-			current.type === "FunctionDeclaration"
+			current.type === 'FunctionExpression' ||
+			current.type === 'ArrowFunctionExpression' ||
+			current.type === 'FunctionDeclaration'
 		) {
 			continue;
 		}
@@ -103,58 +103,58 @@ function scanReturnedExpression(expr, accName, report) {
 
 	switch (expr.type) {
 		// ───────────────────────────────────────────────────────── Array literal
-		case "ArrayExpression": {
+		case 'ArrayExpression': {
 			const hasAccSpread = expr.elements.some(
 				(el) =>
 					el &&
-					el.type === "SpreadElement" &&
-					el.argument.type === "Identifier" &&
-					el.argument.name === accName,
+					el.type === 'SpreadElement' &&
+					el.argument.type === 'Identifier' &&
+					el.argument.name === accName
 			);
 			if (hasAccSpread) report(expr);
 			break;
 		}
 
 		// ───────────────────────────────────────────────────────── Object literal
-		case "ObjectExpression": {
+		case 'ObjectExpression': {
 			const hasAccSpread = expr.properties.some(
 				(prop) =>
-					prop.type === "SpreadElement" &&
-					prop.argument.type === "Identifier" &&
-					prop.argument.name === accName,
+					prop.type === 'SpreadElement' &&
+					prop.argument.type === 'Identifier' &&
+					prop.argument.name === accName
 			);
 			if (hasAccSpread) report(expr);
 			break;
 		}
 
 		// ───────────────────────────────────────────────────────── Branching
-		case "ConditionalExpression":
+		case 'ConditionalExpression':
 			scanReturnedExpression(expr.consequent, accName, report);
 			scanReturnedExpression(expr.alternate, accName, report);
 			break;
-		case "LogicalExpression":
+		case 'LogicalExpression':
 			scanReturnedExpression(expr.left, accName, report);
 			scanReturnedExpression(expr.right, accName, report);
 			break;
-		case "SequenceExpression":
+		case 'SequenceExpression':
 			expr.expressions.forEach((e) =>
-				scanReturnedExpression(e, accName, report),
+				scanReturnedExpression(e, accName, report)
 			);
 			break;
-		case "ParenthesizedExpression":
+		case 'ParenthesizedExpression':
 			scanReturnedExpression(expr.expression, accName, report);
 			break;
 
 		// ─────────────────────────────────────────────── Set / Map wrappers
 		// `new Set([...acc, …])` / `new Map([...acc])` — spreading the
 		// accumulator into the constructor's array argument is still O(n²).
-		case "NewExpression":
+		case 'NewExpression':
 			if (
-				expr.callee.type === "Identifier" &&
-				(expr.callee.name === "Set" || expr.callee.name === "Map")
+				expr.callee.type === 'Identifier' &&
+				(expr.callee.name === 'Set' || expr.callee.name === 'Map')
 			) {
 				expr.arguments.forEach((arg) =>
-					scanReturnedExpression(arg, accName, report),
+					scanReturnedExpression(arg, accName, report)
 				);
 			}
 			break;
@@ -170,15 +170,15 @@ function scanReturnedExpression(expr, accName, report) {
 /** @type {RuleModule} */
 module.exports = {
 	meta: {
-		type: "suggestion",
+		type: 'suggestion',
 		docs: {
 			description:
-				"Disallow spreading the accumulator in the value returned from Array.reduce/reduceRight callbacks (arrays, objects, or new Set/Map wrappers)",
+				'Disallow spreading the accumulator in the value returned from Array.reduce/reduceRight callbacks (arrays, objects, or new Set/Map wrappers)',
 			recommended: false,
 		},
 		messages: {
 			noSpreadInReduce:
-				"Avoid spreading the accumulator (`...{{acc}}`) in the value returned from a reduce callback — it turns the loop into O(n²).",
+				'Avoid spreading the accumulator (`...{{acc}}`) in the value returned from a reduce callback — it turns the loop into O(n²).',
 		},
 		schema: [],
 	},
@@ -194,11 +194,11 @@ module.exports = {
 		 */
 		function isReduceCall(node) {
 			return (
-				node.callee.type === "MemberExpression" &&
+				node.callee.type === 'MemberExpression' &&
 				!node.callee.computed &&
-				node.callee.property.type === "Identifier" &&
-				(node.callee.property.name === "reduce" ||
-					node.callee.property.name === "reduceRight")
+				node.callee.property.type === 'Identifier' &&
+				(node.callee.property.name === 'reduce' ||
+					node.callee.property.name === 'reduceRight')
 			);
 		}
 
@@ -209,30 +209,30 @@ module.exports = {
 		 */
 		function inspectReduceCallback(cb) {
 			const firstParam = cb.params[0];
-			if (!firstParam || firstParam.type !== "Identifier") return;
+			if (!firstParam || firstParam.type !== 'Identifier') return;
 			const accName = firstParam.name;
 
 			// Helper that actually files the report
 			const report =
 				/** @param {ArrayExpression | ObjectExpression} node */ (
-					node,
+					node
 				) => {
 					context.report({
 						node,
-						messageId: "noSpreadInReduce",
-						data: { acc: accName },
+						messageId: 'noSpreadInReduce',
+						data: {acc: accName},
 					});
 				};
 
 			// Arrow fn with implicit return
-			if (cb.body.type !== "BlockStatement") {
+			if (cb.body.type !== 'BlockStatement') {
 				scanReturnedExpression(cb.body, accName, report);
 				return;
 			}
 
 			// Walk the block for every ReturnStatement
 			walk(cb.body, (node) => {
-				if (node.type === "ReturnStatement" && node.argument) {
+				if (node.type === 'ReturnStatement' && node.argument) {
 					scanReturnedExpression(node.argument, accName, report);
 				}
 			});
@@ -245,8 +245,8 @@ module.exports = {
 				const cb = node.arguments[0];
 				if (
 					cb &&
-					(cb.type === "FunctionExpression" ||
-						cb.type === "ArrowFunctionExpression")
+					(cb.type === 'FunctionExpression' ||
+						cb.type === 'ArrowFunctionExpression')
 				) {
 					inspectReduceCallback(cb);
 				}
