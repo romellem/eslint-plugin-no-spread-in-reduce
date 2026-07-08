@@ -3,7 +3,13 @@
 \*───────────────────────────────────────────────────────────────────────────*/
 /**
  * @typedef {import('@typescript-eslint/utils').TSESLint.RuleModule<'noSpreadInReduce', []>} RuleModule
- * @typedef {import('@typescript-eslint/utils').TSESTree} TSESTree
+ * @typedef {import('@typescript-eslint/utils').TSESTree.Node} Node
+ * @typedef {import('@typescript-eslint/utils').TSESTree.CallExpression} CallExpression
+ * @typedef {import('@typescript-eslint/utils').TSESTree.ArrowFunctionExpression} ArrowFunctionExpression
+ * @typedef {import('@typescript-eslint/utils').TSESTree.FunctionExpression} FunctionExpression
+ * @typedef {import('@typescript-eslint/utils').TSESTree.ArrayExpression} ArrayExpression
+ * @typedef {import('@typescript-eslint/utils').TSESTree.ObjectExpression} ObjectExpression
+ * @typedef {{ type: 'ParenthesizedExpression', expression: Node }} ParenthesizedExpression
  */
 
 /*───────────────────────────────────────────────────────────────────────────*\
@@ -13,11 +19,26 @@
 /**
  * Recursively walk the AST below `node`, **excluding** nested functions and
  * ignoring cyclic links like `parent`.
- * @param {TSESTree.Node} node
- * @param {(n:TSESTree.Node)=>void} visitor
+ * @param {unknown} value
+ * @returns {value is Node}
+ */
+function isNode(value) {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"type" in value &&
+		typeof value.type === "string"
+	);
+}
+
+/**
+ * Recursively walk the AST below `node`, **excluding** nested functions and
+ * ignoring cyclic links like `parent`.
+ * @param {Node} node
+ * @param {(n: Node) => void} visitor
  */
 function walk(node, visitor) {
-	/** @type {TSESTree.Node[]} */
+	/** @type {Node[]} */
 	const stack = [node];
 	/** @type {WeakSet<object>} */
 	const seen = new WeakSet();
@@ -51,13 +72,15 @@ function walk(node, visitor) {
 
 		for (const key of Object.keys(current)) {
 			if (BLOCKLIST.has(key)) continue;
-			const value = current[key];
+			const value = /** @type {Record<string, unknown>} */ (
+				/** @type {unknown} */ (current)
+			)[key];
 
 			if (Array.isArray(value)) {
 				for (let i = value.length - 1; i >= 0; i--) {
-					value[i] && stack.push(value[i]);
+					if (isNode(value[i])) stack.push(value[i]);
 				}
-			} else if (value && typeof value.type === "string") {
+			} else if (isNode(value)) {
 				stack.push(value);
 			}
 		}
@@ -68,6 +91,9 @@ function walk(node, visitor) {
  * For any expression, recursively search for top-level Array OR Object
  * expressions that contain a SpreadElement whose argument **is** the
  * accumulator identifier.
+ * @param {Node | ParenthesizedExpression | null | undefined} expr
+ * @param {string} accName
+ * @param {(node: ArrayExpression | ObjectExpression) => void} report
  */
 function scanReturnedExpression(expr, accName, report) {
 	if (!expr) return;
@@ -158,7 +184,7 @@ module.exports = {
 	create(context) {
 		/**
 		 * Is this node a call to `.reduce()`?
-		 * @param {TSESTree.CallExpression} node
+		 * @param {CallExpression} node
 		 */
 		function isReduceCall(node) {
 			return (
@@ -172,7 +198,7 @@ module.exports = {
 
 		/**
 		 * Examine a callback passed to reduce.
-		 * @param {TSESTree.ArrowFunctionExpression|TSESTree.FunctionExpression} cb
+		 * @param {ArrowFunctionExpression | FunctionExpression} cb
 		 */
 		function inspectReduceCallback(cb) {
 			const firstParam = cb.params[0];
@@ -181,7 +207,7 @@ module.exports = {
 
 			// Helper that actually files the report
 			const report =
-				/** @param {TSESTree.ArrayExpression|TSESTree.ObjectExpression} node */ (
+				/** @param {ArrayExpression | ObjectExpression} node */ (
 					node,
 				) => {
 					context.report({
@@ -207,7 +233,7 @@ module.exports = {
 
 		return {
 			/**
-			 * @param {TSESTree.CallExpression} node
+			 * @param {CallExpression} node
 			 */
 			CallExpression(node) {
 				if (!isReduceCall(node)) return;
