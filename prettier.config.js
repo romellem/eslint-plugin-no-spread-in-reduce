@@ -3,12 +3,12 @@
  * @see https://prettier.io/docs/configuration
  */
 const config = {
-	plugins: ['prettier-plugin-jsdoc'],
-	trailingComma: 'es5',
-	tabWidth: 4,
-	useTabs: true,
+	bracketSpacing: false,
 	semi: true,
 	singleQuote: true,
+	tabWidth: 4,
+	trailingComma: "es5",
+	useTabs: true,
 };
 
 module.exports = config;

@@ -17,7 +17,6 @@
 	"devDependencies": {
 		"@typescript-eslint/utils": "^8.63.0",
 		"prettier": "^3.9.4",
-		"prettier-plugin-jsdoc": "^1.8.1",
 		"typescript": "^6.0.0"
 	}
 }
