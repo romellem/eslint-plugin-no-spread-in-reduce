@@ -1,6 +1,3 @@
-/*───────────────────────────────────────────────────────────────────────────*\
-  Types
-\*───────────────────────────────────────────────────────────────────────────*/
 /**
  * @typedef {import('@typescript-eslint/utils').TSESLint.RuleModule<'noSpreadInReduce', []>} RuleModule
  * @typedef {import('@typescript-eslint/utils').TSESTree.Node} Node
@@ -11,10 +8,6 @@
  * @typedef {import('@typescript-eslint/utils').TSESTree.ObjectExpression} ObjectExpression
  * @typedef {{type: 'ParenthesizedExpression'; expression: Node}} ParenthesizedExpression
  */
-
-/*───────────────────────────────────────────────────────────────────────────*\
-  Helpers
-\*───────────────────────────────────────────────────────────────────────────*/
 
 /**
  * Recursively walk the AST below `node`, **excluding** nested functions and
@@ -145,7 +138,6 @@ function scanReturnedExpression(expr, accName, report) {
 			scanReturnedExpression(expr.expression, accName, report);
 			break;
 
-		// ─────────────────────────────────────────────── Set / Map wrappers
 		// `new Set([...acc, …])` / `new Map([...acc])` — spreading the
 		// accumulator into the constructor's array argument is still O(n²).
 		case 'NewExpression':
@@ -162,10 +154,6 @@ function scanReturnedExpression(expr, accName, report) {
 			break;
 	}
 }
-
-/*───────────────────────────────────────────────────────────────────────────*\
-  Rule
-\*───────────────────────────────────────────────────────────────────────────*/
 
 /** @type {RuleModule} */
 module.exports = {

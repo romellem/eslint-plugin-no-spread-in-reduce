@@ -70,9 +70,6 @@ test('no-spread-in-reduce', async () => {
 	const ruleTester = await createRuleTester();
 
 	ruleTester.run('no-spread-in-reduce', rule, {
-		// ──────────────────────────────────
-		// Code that should **not** be flagged
-		// ──────────────────────────────────
 		valid: [
 			// Prefer .map
 			`const out = digits.map(n => n * 2);`,
@@ -169,9 +166,6 @@ test('no-spread-in-reduce', async () => {
 				`,
 		],
 
-		// ──────────────────────────────────
-		// Code that **should** be flagged
-		// ──────────────────────────────────
 		invalid: [
 			{
 				// Implicit return, arrow fn
