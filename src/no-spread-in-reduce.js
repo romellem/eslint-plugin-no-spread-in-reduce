@@ -95,7 +95,7 @@ function scanReturnedExpression(expr, accName, report) {
 	if (!expr) return;
 
 	switch (expr.type) {
-		// ───────────────────────────────────────────────────────── Array literal
+		// Array literal
 		case 'ArrayExpression': {
 			const hasAccSpread = expr.elements.some(
 				(el) =>
@@ -108,7 +108,7 @@ function scanReturnedExpression(expr, accName, report) {
 			break;
 		}
 
-		// ───────────────────────────────────────────────────────── Object literal
+		// Object literal
 		case 'ObjectExpression': {
 			const hasAccSpread = expr.properties.some(
 				(prop) =>
@@ -120,7 +120,7 @@ function scanReturnedExpression(expr, accName, report) {
 			break;
 		}
 
-		// ───────────────────────────────────────────────────────── Branching
+		// Branching
 		case 'ConditionalExpression':
 			scanReturnedExpression(expr.consequent, accName, report);
 			scanReturnedExpression(expr.alternate, accName, report);
