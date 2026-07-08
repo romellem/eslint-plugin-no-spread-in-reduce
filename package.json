@@ -10,7 +10,7 @@
 	"license": "MIT",
 	"main": "src/no-spread-in-reduce.js",
 	"scripts": {
-		"test": "node src/__tests__/no-spread-in-reduce.test.js",
+		"test": "node --test src/__tests__/no-spread-in-reduce.test.js",
 		"typecheck": "tsc"
 	},
 	"packageManager": "yarn@4.17.0",
