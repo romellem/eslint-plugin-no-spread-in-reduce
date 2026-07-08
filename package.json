@@ -10,6 +10,7 @@
 	"license": "MIT",
 	"main": "src/no-spread-in-reduce.js",
 	"scripts": {
+		"benchmark": "node benchmark/hyperfine.js",
 		"test": "yarn test:eslint8 && yarn test:eslint9 && yarn test:eslint10",
 		"test:eslint8": "ESLINT_PACKAGE=eslint8 node --test src/__tests__/no-spread-in-reduce.test.js",
 		"test:eslint9": "ESLINT_PACKAGE=eslint9 node --test src/__tests__/no-spread-in-reduce.test.js",

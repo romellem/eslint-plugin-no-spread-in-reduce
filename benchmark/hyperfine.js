@@ -6,21 +6,6 @@ const path = require('node:path');
 const DEFAULT_RUNS = 10;
 const DEFAULT_WARMUP = 3;
 const DEFAULT_ITERATIONS = 25;
-const DEFAULT_CASES = [
-	'no-reduce',
-	'safe-implicit',
-	'safe-block',
-	'invalid-block',
-	'expressions',
-];
-
-/**
- * @param {string[]} parts
- * @returns {string}
- */
-function command(parts) {
-	return parts.join(' ');
-}
 
 /**
  * @param {string[]} argv
@@ -68,27 +53,14 @@ function numberOption(value, fallback) {
 	return number;
 }
 
-/**
- * @param {string | boolean | undefined} value
- * @returns {string[]}
- */
-function caseOption(value) {
-	if (typeof value !== 'string') return DEFAULT_CASES;
-
-	return value
-		.split(',')
-		.map((item) => item.trim())
-		.filter(Boolean);
-}
-
 function main() {
 	const options = parseArgs(process.argv.slice(2));
 	const runner = path.join('benchmark', 'lint-workload.js');
 	const runs = numberOption(options.runs, DEFAULT_RUNS);
 	const warmup = numberOption(options.warmup, DEFAULT_WARMUP);
 	const iterations = numberOption(options.iterations, DEFAULT_ITERATIONS);
-	const cases = caseOption(options.cases);
 	const eslintPackage = process.env.ESLINT_PACKAGE ?? 'eslint';
+	const command = `${process.execPath} ${runner} --iterations ${iterations}`;
 
 	const args = [
 		'--warmup',
@@ -99,41 +71,13 @@ function main() {
 		'basic',
 		'--shell',
 		'none',
+		'--command-name',
+		`${eslintPackage}:rule`,
+		command,
 	];
 
 	if (typeof options['export-json'] === 'string') {
 		args.push('--export-json', options['export-json']);
-	}
-
-	for (const workload of cases) {
-		args.push(
-			'--command-name',
-			`${eslintPackage}:${workload}:baseline`,
-			command([
-				process.execPath,
-				runner,
-				'--case',
-				workload,
-				'--rule',
-				'off',
-				'--iterations',
-				String(iterations),
-			])
-		);
-		args.push(
-			'--command-name',
-			`${eslintPackage}:${workload}:rule`,
-			command([
-				process.execPath,
-				runner,
-				'--case',
-				workload,
-				'--rule',
-				'on',
-				'--iterations',
-				String(iterations),
-			])
-		);
 	}
 
 	const result = spawnSync('hyperfine', args, {
