@@ -140,6 +140,19 @@ test('no-spread-in-reduce', async () => {
 			`digits.reduce((acc, n) => [[...acc], n]);`,
 			`people.reduce((acc, p) => ({ ...defaults, [p.id]: p }), {});`,
 
+			// Sequence expression returns only its final expression.
+			`digits.reduce((acc, n) => ([...acc, n], acc), []);`,
+
+			// A shadowed identifier named "acc" is not the reducer accumulator.
+			outdent`
+					digits.reduce((acc, n) => {
+						{
+							const acc = someOtherArray;
+							return [...acc, n];
+						}
+					}, []);
+				`,
+
 			// 2. First parameter is a pattern, not a plain identifier ⇒ rule ignores
 			outdent`
 					people.reduce(({ map }, p) => {
@@ -350,6 +363,26 @@ test('no-spread-in-reduce', async () => {
 			{
 				// Object spread with a TypeScript generic (parity with the array-generic valid test)
 				code: `nums.reduce<Record<string, number>>((acc, n) => ({ ...acc, [n]: n }), {});`,
+				errors: [{messageId: 'noSpreadInReduce'}],
+			},
+			{
+				// TypeScript `as` wrapper around the returned expression.
+				code: `nums.reduce((acc, n) => ([...acc, n] as number[]), []);`,
+				errors: [{messageId: 'noSpreadInReduce'}],
+			},
+			{
+				// TypeScript `satisfies` wrapper around the returned expression.
+				code: `nums.reduce((acc, n) => ([...acc, n] satisfies number[]), []);`,
+				errors: [{messageId: 'noSpreadInReduce'}],
+			},
+			{
+				// TypeScript non-null wrapper around the returned expression.
+				code: `nums.reduce((acc, n) => ([...acc, n]!), []);`,
+				errors: [{messageId: 'noSpreadInReduce'}],
+			},
+			{
+				// TypeScript type assertion wrapper around the returned expression.
+				code: `nums.reduce((acc, n) => (<number[]>[...acc, n]), []);`,
 				errors: [{messageId: 'noSpreadInReduce'}],
 			},
 			{

@@ -7,12 +7,28 @@
  * @typedef {import('@typescript-eslint/utils').TSESTree.ArrayExpression} ArrayExpression
  * @typedef {import('@typescript-eslint/utils').TSESTree.ObjectExpression} ObjectExpression
  * @typedef {{type: 'ParenthesizedExpression'; expression: Node}} ParenthesizedExpression
+ * @typedef {{identifier: object}} Reference
+ * @typedef {{identifiers: ReadonlyArray<object>; references: ReadonlyArray<Reference>}} Variable
+ * @typedef {{
+ *   getDeclaredVariables(node: object): ReadonlyArray<Variable>;
+ *   scopeManager: {
+ *     acquire(node: object): {variables: ReadonlyArray<Variable>} | null | undefined;
+ *   };
+ * }} SourceCodeWithScopes
  */
 
+// Keys we NEVER follow because they point to parents, metadata, or tokens.
+const BLOCKLIST = new Set([
+	'parent',
+	'loc',
+	'range',
+	'tokens',
+	'comments',
+	'leadingComments',
+	'trailingComments',
+]);
+
 /**
- * Recursively walk the AST below `node`, **excluding** nested functions and
- * ignoring cyclic links like `parent`.
- *
  * @param {unknown} value
  * @returns {value is Node}
  */
@@ -37,17 +53,6 @@ function walk(node, visitor) {
 	const stack = [node];
 	/** @type {WeakSet<object>} */
 	const seen = new WeakSet();
-
-	// Keys we NEVER follow because they point to parents, metadata, or tokens
-	const BLOCKLIST = new Set([
-		'parent',
-		'loc',
-		'range',
-		'tokens',
-		'comments',
-		'leadingComments',
-		'trailingComments',
-	]);
 
 	while (stack.length) {
 		const current = stack.pop();
@@ -83,16 +88,67 @@ function walk(node, visitor) {
 }
 
 /**
- * For any expression, recursively search for top-level Array OR Object
+ * @param {Variable | null | undefined} variable
+ * @returns {WeakSet<object> | null}
+ */
+function getReferenceIdentifiers(variable) {
+	if (!variable) return null;
+
+	/** @type {WeakSet<object>} */
+	const identifiers = new WeakSet();
+
+	for (const reference of variable.references) {
+		identifiers.add(reference.identifier);
+	}
+
+	return identifiers;
+}
+
+/**
+ * @param {SourceCodeWithScopes} sourceCode
+ * @param {ArrowFunctionExpression | FunctionExpression} cb
+ * @param {object} firstParam
+ * @returns {Variable | null}
+ */
+function getAccumulatorVariable(sourceCode, cb, firstParam) {
+	const declaredVariables = sourceCode.getDeclaredVariables(cb);
+	const declaredVariable = declaredVariables.find((variable) =>
+		variable.identifiers.includes(firstParam)
+	);
+
+	if (declaredVariable) return declaredVariable;
+
+	const scope = sourceCode.scopeManager.acquire(cb);
+	return (
+		scope?.variables.find((variable) =>
+			variable.identifiers.includes(firstParam)
+		) ?? null
+	);
+}
+
+/**
+ * For any returned expression, recursively search for Array OR Object
  * expressions that contain a SpreadElement whose argument **is** the
- * accumulator identifier.
+ * accumulator variable.
  *
  * @param {Node | ParenthesizedExpression | null | undefined} expr
  * @param {string} accName
+ * @param {WeakSet<object> | null} accReferences
  * @param {(node: ArrayExpression | ObjectExpression) => void} report
  */
-function scanReturnedExpression(expr, accName, report) {
+function scanReturnedExpression(expr, accName, accReferences, report) {
 	if (!expr) return;
+
+	/**
+	 * @param {Node} node
+	 * @returns {boolean}
+	 */
+	function isAccumulatorIdentifier(node) {
+		return (
+			node.type === 'Identifier' &&
+			(accReferences ? accReferences.has(node) : node.name === accName)
+		);
+	}
 
 	switch (expr.type) {
 		// Array literal
@@ -101,8 +157,7 @@ function scanReturnedExpression(expr, accName, report) {
 				(el) =>
 					el &&
 					el.type === 'SpreadElement' &&
-					el.argument.type === 'Identifier' &&
-					el.argument.name === accName
+					isAccumulatorIdentifier(el.argument)
 			);
 			if (hasAccSpread) report(expr);
 			break;
@@ -113,8 +168,7 @@ function scanReturnedExpression(expr, accName, report) {
 			const hasAccSpread = expr.properties.some(
 				(prop) =>
 					prop.type === 'SpreadElement' &&
-					prop.argument.type === 'Identifier' &&
-					prop.argument.name === accName
+					isAccumulatorIdentifier(prop.argument)
 			);
 			if (hasAccSpread) report(expr);
 			break;
@@ -122,20 +176,44 @@ function scanReturnedExpression(expr, accName, report) {
 
 		// Branching
 		case 'ConditionalExpression':
-			scanReturnedExpression(expr.consequent, accName, report);
-			scanReturnedExpression(expr.alternate, accName, report);
-			break;
-		case 'LogicalExpression':
-			scanReturnedExpression(expr.left, accName, report);
-			scanReturnedExpression(expr.right, accName, report);
-			break;
-		case 'SequenceExpression':
-			expr.expressions.forEach((e) =>
-				scanReturnedExpression(e, accName, report)
+			scanReturnedExpression(
+				expr.consequent,
+				accName,
+				accReferences,
+				report
+			);
+			scanReturnedExpression(
+				expr.alternate,
+				accName,
+				accReferences,
+				report
 			);
 			break;
+		case 'LogicalExpression':
+			scanReturnedExpression(expr.left, accName, accReferences, report);
+			scanReturnedExpression(expr.right, accName, accReferences, report);
+			break;
+		case 'SequenceExpression': {
+			const returnedExpression = expr.expressions.at(-1);
+			scanReturnedExpression(
+				returnedExpression,
+				accName,
+				accReferences,
+				report
+			);
+			break;
+		}
 		case 'ParenthesizedExpression':
-			scanReturnedExpression(expr.expression, accName, report);
+		case 'TSAsExpression':
+		case 'TSSatisfiesExpression':
+		case 'TSNonNullExpression':
+		case 'TSTypeAssertion':
+			scanReturnedExpression(
+				expr.expression,
+				accName,
+				accReferences,
+				report
+			);
 			break;
 
 		// `new Set([...acc, …])` / `new Map([...acc])` — spreading the
@@ -146,7 +224,7 @@ function scanReturnedExpression(expr, accName, report) {
 				(expr.callee.name === 'Set' || expr.callee.name === 'Map')
 			) {
 				expr.arguments.forEach((arg) =>
-					scanReturnedExpression(arg, accName, report)
+					scanReturnedExpression(arg, accName, accReferences, report)
 				);
 			}
 			break;
@@ -175,6 +253,12 @@ module.exports = {
 	 * @param {import('@typescript-eslint/utils').TSESLint.RuleContext<'noSpreadInReduce', []>} context
 	 */
 	create(context) {
+		const sourceCode = /** @type {SourceCodeWithScopes} */ (
+			/** @type {unknown} */ (
+				context.sourceCode ?? context.getSourceCode()
+			)
+		);
+
 		/**
 		 * Is this node a call to `.reduce()`?
 		 *
@@ -199,6 +283,9 @@ module.exports = {
 			const firstParam = cb.params[0];
 			if (!firstParam || firstParam.type !== 'Identifier') return;
 			const accName = firstParam.name;
+			const accReferences = getReferenceIdentifiers(
+				getAccumulatorVariable(sourceCode, cb, firstParam)
+			);
 
 			// Helper that actually files the report
 			const report =
@@ -214,14 +301,19 @@ module.exports = {
 
 			// Arrow fn with implicit return
 			if (cb.body.type !== 'BlockStatement') {
-				scanReturnedExpression(cb.body, accName, report);
+				scanReturnedExpression(cb.body, accName, accReferences, report);
 				return;
 			}
 
 			// Walk the block for every ReturnStatement
 			walk(cb.body, (node) => {
 				if (node.type === 'ReturnStatement' && node.argument) {
-					scanReturnedExpression(node.argument, accName, report);
+					scanReturnedExpression(
+						node.argument,
+						accName,
+						accReferences,
+						report
+					);
 				}
 			});
 		}
