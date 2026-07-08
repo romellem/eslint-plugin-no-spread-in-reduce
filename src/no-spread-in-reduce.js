@@ -9,7 +9,7 @@
  * @typedef {import('@typescript-eslint/utils').TSESTree.FunctionExpression} FunctionExpression
  * @typedef {import('@typescript-eslint/utils').TSESTree.ArrayExpression} ArrayExpression
  * @typedef {import('@typescript-eslint/utils').TSESTree.ObjectExpression} ObjectExpression
- * @typedef {{ type: 'ParenthesizedExpression', expression: Node }} ParenthesizedExpression
+ * @typedef {{type: 'ParenthesizedExpression'; expression: Node}} ParenthesizedExpression
  */
 
 /*───────────────────────────────────────────────────────────────────────────*\
@@ -19,6 +19,7 @@
 /**
  * Recursively walk the AST below `node`, **excluding** nested functions and
  * ignoring cyclic links like `parent`.
+ *
  * @param {unknown} value
  * @returns {value is Node}
  */
@@ -34,6 +35,7 @@ function isNode(value) {
 /**
  * Recursively walk the AST below `node`, **excluding** nested functions and
  * ignoring cyclic links like `parent`.
+ *
  * @param {Node} node
  * @param {(n: Node) => void} visitor
  */
@@ -91,6 +93,7 @@ function walk(node, visitor) {
  * For any expression, recursively search for top-level Array OR Object
  * expressions that contain a SpreadElement whose argument **is** the
  * accumulator identifier.
+ *
  * @param {Node | ParenthesizedExpression | null | undefined} expr
  * @param {string} accName
  * @param {(node: ArrayExpression | ObjectExpression) => void} report
@@ -180,10 +183,13 @@ module.exports = {
 		schema: [],
 	},
 
-	/** @param {import('@typescript-eslint/utils').TSESLint.RuleContext<'noSpreadInReduce', []>} context */
+	/**
+	 * @param {import('@typescript-eslint/utils').TSESLint.RuleContext<'noSpreadInReduce', []>} context
+	 */
 	create(context) {
 		/**
 		 * Is this node a call to `.reduce()`?
+		 *
 		 * @param {CallExpression} node
 		 */
 		function isReduceCall(node) {
@@ -198,6 +204,7 @@ module.exports = {
 
 		/**
 		 * Examine a callback passed to reduce.
+		 *
 		 * @param {ArrowFunctionExpression | FunctionExpression} cb
 		 */
 		function inspectReduceCallback(cb) {
@@ -232,9 +239,7 @@ module.exports = {
 		}
 
 		return {
-			/**
-			 * @param {CallExpression} node
-			 */
+			/** @param {CallExpression} node */
 			CallExpression(node) {
 				if (!isReduceCall(node)) return;
 				const cb = node.arguments[0];
