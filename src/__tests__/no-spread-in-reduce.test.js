@@ -1,15 +1,18 @@
 const rule = /** @type {import('eslint').Rule.RuleModule} */ (
 	/** @type {unknown} */ (require('../no-spread-in-reduce.js'))
 );
-const RuleTester = require('eslint').RuleTester;
 const test = require('node:test');
+
+const eslintPackageName = process.env.ESLINT_PACKAGE ?? 'eslint';
+const {Linter, RuleTester} = require(eslintPackageName);
+const eslintMajor = Number(Linter.version.split('.')[0]);
 
 /**
  * @param {TemplateStringsArray} strings
  * @param {...unknown} values
  * @returns {string}
  */
-function code(strings, ...values) {
+function outdent(strings, ...values) {
 	let source = strings[0] ?? '';
 	for (const [index, value] of values.entries()) {
 		source += String(value) + (strings[index + 1] ?? '');
@@ -28,23 +31,44 @@ function code(strings, ...values) {
 	return lines.map((line) => line.slice(indentation)).join('\n');
 }
 
-const ruleTester = new RuleTester({
-	parser: require.resolve('@babel/eslint-parser'),
-	parserOptions: {
-		babelOptions: {
-			babelrc: false,
-			configFile: false,
-			parserOpts: {
-				plugins: ['typescript'],
-			},
+const parserOptions = {
+	babelOptions: {
+		babelrc: false,
+		configFile: false,
+		parserOpts: {
+			plugins: ['typescript'],
 		},
-		ecmaVersion: 2022,
-		requireConfigFile: false,
-		sourceType: 'script',
 	},
-});
+	requireConfigFile: false,
+};
 
-test('no-spread-in-reduce', () => {
+async function createRuleTester() {
+	if (eslintMajor >= 9) {
+		const babelParser = await import('@babel/eslint-parser');
+
+		return new RuleTester({
+			languageOptions: {
+				ecmaVersion: 2022,
+				parser: babelParser.default,
+				parserOptions,
+				sourceType: 'script',
+			},
+		});
+	}
+
+	return new RuleTester({
+		parser: require.resolve('@babel/eslint-parser'),
+		parserOptions: {
+			...parserOptions,
+			ecmaVersion: 2022,
+			sourceType: 'script',
+		},
+	});
+}
+
+test('no-spread-in-reduce', async () => {
+	const ruleTester = await createRuleTester();
+
 	ruleTester.run('no-spread-in-reduce', rule, {
 		// ──────────────────────────────────
 		// Code that should **not** be flagged
@@ -75,7 +99,7 @@ test('no-spread-in-reduce', () => {
 			`digits.reduce(function (acc, n) { return acc.concat(n * 2); }, []);`,
 
 			// Spread exists, but not at the top-level return value
-			code`
+			outdent`
 					digits.reduce((acc, n) => {
 						const next = [...acc, n * 2];
 						return acc; // returned value has NO spread
@@ -83,7 +107,7 @@ test('no-spread-in-reduce', () => {
 				`,
 
 			// Generic + TypeScript syntax
-			code`
+			outdent`
 					const doubled = nums.reduce<number[]>((acc, n) => {
 						acc.push(n * 2);
 						return acc;
@@ -91,7 +115,7 @@ test('no-spread-in-reduce', () => {
 				`,
 
 			// Nested spread only (top level is not an ArrayExpression)
-			code`
+			outdent`
 					numbers.reduce((acc, n) => {
 						return [acc, ...[n * 2]];
 					}, []);
@@ -101,14 +125,14 @@ test('no-spread-in-reduce', () => {
 			`digits.reduce((acc, n) => [...someOtherArray, n]);`,
 
 			// Accumulator param is *not* an Identifier (array pattern) – rule ignores.
-			code`
+			outdent`
 					digits.reduce(([list, sum], n) => {
 						return [...list, n]; // ignored: first param isn't plain identifier
 					}, [[], 0]);
 				`,
 
 			// Spread happens inside a *nested* function, not the reduce callback itself.
-			code`
+			outdent`
 					digits.reduce((acc, n) => {
 						const helper = () => [...acc, n]; // rule must not dive into nested fn
 						return acc;
@@ -120,14 +144,14 @@ test('no-spread-in-reduce', () => {
 			`people.reduce((acc, p) => ({ ...defaults, [p.id]: p }), {});`,
 
 			// 2. First parameter is a pattern, not a plain identifier ⇒ rule ignores
-			code`
+			outdent`
 					people.reduce(({ map }, p) => {
 						return { ...map, [p.id]: p }; // ignored because param isn't an Identifier
 					}, { map: {} });
 				`,
 
 			// 3. Acc-spread lives only inside a nested helper function
-			code`
+			outdent`
 					people.reduce((acc, p) => {
 						const merge = () => ({ ...acc, [p.id]: p });
 						return acc; // callback's own return is safe
@@ -138,7 +162,7 @@ test('no-spread-in-reduce', () => {
 			`people.reduce((acc, p) => [ { ...acc, [p.id]: p } ], {});`,
 
 			// 5. Acc-spread buried in a property value of the returned object
-			code`
+			outdent`
 					people.reduce((acc, p) => ({
 						merged: { ...acc, [p.id]: p }, // top-level object itself has no spread
 					}), {});
@@ -156,7 +180,7 @@ test('no-spread-in-reduce', () => {
 			},
 			{
 				// Block body with explicit return
-				code: code`
+				code: outdent`
 						digits.reduce((acc, n) => {
 							return [...acc, n * 2];
 						});
@@ -174,7 +198,7 @@ test('no-spread-in-reduce', () => {
 				errors: [{messageId: 'noSpreadInReduce'}],
 			},
 			{
-				code: code`
+				code: outdent`
 						digits.reduce(function (acc, n) {
 							if (n % 2 === 0) {
 								return [...acc, n * 2];
@@ -185,7 +209,7 @@ test('no-spread-in-reduce', () => {
 				errors: [{messageId: 'noSpreadInReduce'}],
 			},
 			{
-				code: code`
+				code: outdent`
 						digits.reduce(function (acc, n) {
 							return n % 2 === 0 ? [...acc, n * 2] : acc;
 						});
@@ -199,7 +223,7 @@ test('no-spread-in-reduce', () => {
 			},
 			{
 				// Logical && short-circuit returning the spread array.
-				code: code`
+				code: outdent`
 						digits.reduce((acc, n) => {
 							return (n > 0 && [...acc, n]);
 						});
@@ -208,7 +232,7 @@ test('no-spread-in-reduce', () => {
 			},
 			{
 				// Sequence expression; last sub-expr is the offending array.
-				code: code`
+				code: outdent`
 						digits.reduce((acc, n) => (
 							sideEffect(n),
 							[...acc, n] // should be flagged
@@ -218,7 +242,7 @@ test('no-spread-in-reduce', () => {
 			},
 			{
 				// FunctionExpression with multiple return paths in an if/else ladder.
-				code: code`
+				code: outdent`
 						digits.reduce(function (acc, n) {
 							if (n < 0) return acc;
 							else if (n === 0) return [...acc, 0]; // flagged
@@ -232,7 +256,7 @@ test('no-spread-in-reduce', () => {
 			},
 			{
 				// Different accumulator identifier name – still flagged, message adapts.
-				code: code`
+				code: outdent`
 						digits.reduce((array, n) => [...array, n], []);
 					`,
 				errors: [{messageId: 'noSpreadInReduce'}],
@@ -246,7 +270,7 @@ test('no-spread-in-reduce', () => {
 				errors: [{messageId: 'noSpreadInReduce'}],
 			},
 			{
-				code: code`
+				code: outdent`
 						people.reduce((acc, person) => {
 							return { [person.lastName]: person, ...acc, [person.id]: person };
 						}, {});
@@ -260,7 +284,7 @@ test('no-spread-in-reduce', () => {
 			},
 			{
 				// 2. Acc-spread not in first position
-				code: code`
+				code: outdent`
 						people.reduce((acc, p) => {
 							return { [p.id]: p, ...acc }; // still O(n²)
 						}, {});
@@ -269,7 +293,7 @@ test('no-spread-in-reduce', () => {
 			},
 			{
 				// 3. Ternary conditional
-				code: code`
+				code: outdent`
 						people.reduce((acc, p) =>
 							p.active ? { ...acc, [p.id]: p } : acc,
 						{});
@@ -278,7 +302,7 @@ test('no-spread-in-reduce', () => {
 			},
 			{
 				// 4. Logical || returning the object
-				code: code`
+				code: outdent`
 						people.reduce((acc, p) => (
 							p == null || { ...acc, [p.id]: p }
 						), {});
@@ -287,7 +311,7 @@ test('no-spread-in-reduce', () => {
 			},
 			{
 				// 5. Multiple return paths inside branches (two errors)
-				code: code`
+				code: outdent`
 						people.reduce(function (acc, p) {
 							if (p.skip) return acc;
 							if (p.flag) return { ...acc, [p.id]: p };

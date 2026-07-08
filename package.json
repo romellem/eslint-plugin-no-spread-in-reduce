@@ -10,7 +10,10 @@
 	"license": "MIT",
 	"main": "src/no-spread-in-reduce.js",
 	"scripts": {
-		"test": "node --test src/__tests__/no-spread-in-reduce.test.js",
+		"test": "yarn test:eslint8 && yarn test:eslint9 && yarn test:eslint10",
+		"test:eslint8": "ESLINT_PACKAGE=eslint8 node --test src/__tests__/no-spread-in-reduce.test.js",
+		"test:eslint9": "ESLINT_PACKAGE=eslint9 node --test src/__tests__/no-spread-in-reduce.test.js",
+		"test:eslint10": "ESLINT_PACKAGE=eslint10 node --test src/__tests__/no-spread-in-reduce.test.js",
 		"typecheck": "tsc"
 	},
 	"packageManager": "yarn@4.17.0",
@@ -21,6 +24,9 @@
 		"@types/node": "^26.1.0",
 		"@typescript-eslint/utils": "^8.63.0",
 		"eslint": "^8",
+		"eslint10": "npm:eslint@^10.6.0",
+		"eslint8": "npm:eslint@^8.57.1",
+		"eslint9": "npm:eslint@^9.39.0",
 		"prettier": "^3.9.4",
 		"typescript": "^6.0.0"
 	}
