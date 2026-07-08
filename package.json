@@ -8,12 +8,15 @@
 	],
 	"author": "romellem",
 	"license": "MIT",
-	"main": "no-spread-in-reduce.js",
+	"main": "src/no-spread-in-reduce.js",
 	"scripts": {
-		"test": "echo \"Error: no test specified\" && exit 1"
+		"test": "echo \"Error: no test specified\" && exit 1",
+		"typecheck": "tsc"
 	},
 	"packageManager": "yarn@4.17.0",
 	"devDependencies": {
-		"prettier": "^3.9.4"
+		"@typescript-eslint/utils": "^8.63.0",
+		"prettier": "^3.9.4",
+		"typescript": "^6.0.0"
 	}
 }
