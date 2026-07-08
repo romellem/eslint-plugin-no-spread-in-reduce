@@ -1,8 +1,22 @@
-const rule = require('../no-spread-in-reduce.js');
+const rule = /** @type {import('eslint').Rule.RuleModule} */ (
+	/** @type {unknown} */ (require('../no-spread-in-reduce.js'))
+);
 const RuleTester = require('eslint').RuleTester;
 
 const ruleTester = new RuleTester({
 	parser: require.resolve('@babel/eslint-parser'),
+	parserOptions: {
+		babelOptions: {
+			babelrc: false,
+			configFile: false,
+			parserOpts: {
+				plugins: ['typescript'],
+			},
+		},
+		ecmaVersion: 2022,
+		requireConfigFile: false,
+		sourceType: 'script',
+	},
 });
 
 ruleTester.run('no-spread-in-reduce', rule, {
@@ -112,7 +126,7 @@ ruleTester.run('no-spread-in-reduce', rule, {
 		{
 			// Implicit return, arrow fn
 			code: `digits.reduce((acc, n) => [...acc, n * 2]);`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// Block body with explicit return
@@ -121,17 +135,17 @@ ruleTester.run('no-spread-in-reduce', rule, {
           return [...acc, n * 2];
         });
       `,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// Classic FunctionExpression
 			code: `digits.reduce(function (acc, n) { return [...acc, n]; });`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// Parenthesised implicit return
 			code: `digits.reduce((acc, n) => ([...acc, n]));`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			code: `
@@ -142,7 +156,7 @@ digits.reduce(function (acc, n) {
     return acc;
 });
             `,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			code: `
@@ -150,12 +164,12 @@ digits.reduce(function (acc, n) {
     return n % 2 === 0 ? [...acc, n * 2] : acc;
 });
             `,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// Conditional (ternary) with accumulator spread branch.
 			code: `digits.reduce((acc, n) => n % 2 ? [...acc, n] : acc);`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// Logical && short-circuit returning the spread array.
@@ -164,7 +178,7 @@ digits.reduce(function (acc, n) {
         return (n > 0 && [...acc, n]);
       });
     `,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// Sequence expression; last sub-expr is the offending array.
@@ -174,7 +188,7 @@ digits.reduce(function (acc, n) {
         [...acc, n]           // should be flagged
       ));
     `,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// FunctionExpression with multiple return paths in an if/else ladder.
@@ -186,8 +200,8 @@ digits.reduce(function (acc, n) {
       }, []);
     `,
 			errors: [
-				{messageId: 'noAccumulatorSpread'},
-				{messageId: 'noAccumulatorSpread'},
+				{messageId: 'noSpreadInReduce'},
+				{messageId: 'noSpreadInReduce'},
 			],
 		},
 		{
@@ -195,26 +209,26 @@ digits.reduce(function (acc, n) {
 			code: `
       digits.reduce((array, n) => [...array, n], []);
     `,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			code: `digits.reduce((acc, n) => [n, ...acc]);`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			code: `digits.reduce((acc, n) => [n, ...acc, n]);`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			code: `people.reduce((acc, person) => {
                 return { [person.lastName]: person, ...acc, [person.id]: person };
             }, {});`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// 1. Simple implicit-return object literal
 			code: `people.reduce((acc, p) => ({ ...acc, [p.id]: p }), {});`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// 2. Acc-spread not in first position
@@ -223,7 +237,7 @@ digits.reduce(function (acc, n) {
         return { [p.id]: p, ...acc };  // still O(n²)
       }, {});
     `,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// 3. Ternary conditional
@@ -232,7 +246,7 @@ digits.reduce(function (acc, n) {
         p.active ? { ...acc, [p.id]: p } : acc,
       {});
     `,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// 4. Logical || returning the object
@@ -241,7 +255,7 @@ digits.reduce(function (acc, n) {
         p == null || { ...acc, [p.id]: p }
       ), {});
     `,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// 5. Multiple return paths inside branches (two errors)
@@ -253,49 +267,49 @@ digits.reduce(function (acc, n) {
       }, {});
     `,
 			errors: [
-				{messageId: 'noAccumulatorSpread'},
-				{messageId: 'noAccumulatorSpread'},
+				{messageId: 'noSpreadInReduce'},
+				{messageId: 'noSpreadInReduce'},
 			],
 		},
 		{
 			// reduceRight — array spread, implicit return
 			code: `digits.reduceRight((acc, n) => [...acc, n], []);`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// reduceRight — object spread, implicit return
 			code: `people.reduceRight((acc, p) => ({ ...acc, [p.id]: p }), {});`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// reduceRight — block body, explicit return
 			code: `digits.reduceRight(function (acc, n) { return [...acc, n]; }, []);`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// new Set wrapper around an array spread of the accumulator
 			code: `groups.reduce((allErrors, groupErrors) => new Set([...allErrors, ...groupErrors]), new Set());`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// new Map wrapper around an array spread of the accumulator
 			code: `entries.reduce((acc, [k, v]) => new Map([...acc, [k, v]]), new Map());`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// reduceRight + new Set combined
 			code: `groups.reduceRight((acc, g) => new Set([...acc, ...g]), new Set());`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// Object spread with a TypeScript generic (parity with the array-generic valid test)
 			code: `nums.reduce<Record<string, number>>((acc, n) => ({ ...acc, [n]: n }), {});`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 		{
 			// Nested reduce — only the inner callback spreads its accumulator (exactly one error)
 			code: `outer.reduce((acc, x) => inner.reduce((acc2, y) => [...acc2, y], acc), []);`,
-			errors: [{messageId: 'noAccumulatorSpread'}],
+			errors: [{messageId: 'noSpreadInReduce'}],
 		},
 	],
 });
