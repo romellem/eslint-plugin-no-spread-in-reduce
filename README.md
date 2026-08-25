@@ -4,7 +4,13 @@
 
 This [eslint](https://eslint.org/) rule detects when a [`reduce`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce) call returns a value that [spreads](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax) the [accumulator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce#accumulator) into the return value. Code written in this way is often [accidentally quadratic](https://www.tumblr.com/accidentallyquadratic). This rule helps to detect those slow paths so they can be rewritten in a more efficient manner.
 
-## Usage
+```typescript
+const itemsById = items.reduce((acc, item) => {
+	return {...acc, [item.id]: item}; // ❌ no-spread-in-reduce error
+}, {});
+```
+
+## Installation
 
 ```bash
 # npm
@@ -14,8 +20,12 @@ npm install --save-dev eslint-plugin-no-spread-in-reduce
 yarn add --dev eslint-plugin-no-spread-in-reduce
 
 # pnpm
-todo
+pnpm add --save-dev eslint-plugin-no-spread-in-reduce
 ```
+
+## Usage
+
+This plugin supports ESLint `^8.38`, and ESLint `>=9`. Add the rule in your ESLint configuration to enable it.
 
 <details open>
   <summary>Example with ESLint 9 and 10 (flat config)</summary>
@@ -115,7 +125,7 @@ function sumPairs(numbers: Array<number>): Array<number> {
 
 It turns out the above snippet _also_ runs in `O(n^2)` because we are spreading the existing accumulator again and again with each loop of the `reduce`, creating a new return value each time. The "nested loop" part of the example above is when we create a _copy_ of the `pairs` array (the `[...pairs]` bit) before inserting the `a + b` value at the end of the array. Creating that array copy is an `O(n)` operation (it has to loop over each value of the array to copy it over), and two nested `O(n)` bits turns into `O(n^2)`.
 
-Rather than treating the accumulator as [immutable](https://developer.mozilla.org/en-US/docs/Glossary/Mutable), we'd be better off creating the new list once and _mutably_ [pushing](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/push) values onto the end.
+In this example, rather than treating the accumulator as [immutable](https://developer.mozilla.org/en-US/docs/Glossary/Mutable), we'd be better off creating the new list once and _mutably_ [pushing](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/push) values onto the end.
 
 ```typescript
 function sumPairs(numbers: Array<number>): Array<number> {
