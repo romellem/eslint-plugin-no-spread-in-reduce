@@ -1,5 +1,6 @@
+const plugin = require('../../index.js');
 const rule = /** @type {import('eslint').Rule.RuleModule} */ (
-	/** @type {unknown} */ (require('../no-spread-in-reduce.js'))
+	/** @type {unknown} */ (plugin.rules['no-spread-in-reduce'])
 );
 const test = require('node:test');
 

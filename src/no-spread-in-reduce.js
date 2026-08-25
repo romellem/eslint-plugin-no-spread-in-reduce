@@ -119,10 +119,12 @@ function getAccumulatorVariable(sourceCode, cb, firstParam) {
 	if (declaredVariable) return declaredVariable;
 
 	const scope = sourceCode.scopeManager.acquire(cb);
+	if (!scope) return null;
+
 	return (
-		scope?.variables.find((variable) =>
+		scope.variables.find((variable) =>
 			variable.identifiers.includes(firstParam)
-		) ?? null
+		) || null
 	);
 }
 
@@ -194,7 +196,8 @@ function scanReturnedExpression(expr, accName, accReferences, report) {
 			scanReturnedExpression(expr.right, accName, accReferences, report);
 			break;
 		case 'SequenceExpression': {
-			const returnedExpression = expr.expressions.at(-1);
+			const returnedExpression =
+				expr.expressions[expr.expressions.length - 1];
 			scanReturnedExpression(
 				returnedExpression,
 				accName,
@@ -255,7 +258,7 @@ module.exports = {
 	create(context) {
 		const sourceCode = /** @type {SourceCodeWithScopes} */ (
 			/** @type {unknown} */ (
-				context.sourceCode ?? context.getSourceCode()
+				context.sourceCode || context.getSourceCode()
 			)
 		);
 
