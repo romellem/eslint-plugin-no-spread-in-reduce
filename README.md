@@ -4,6 +4,42 @@
 
 This [eslint](https://eslint.org/) rule detects when a [`reduce`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce) call returns a value that [spreads](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax) the [accumulator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce#accumulator) into the return value. Code written in this way is often [accidentally quadratric](https://www.tumblr.com/accidentallyquadratic). This rule helps to detect those slow paths so they can be rewritten in a more efficient manner.
 
+## Usage
+
+<details open>
+  <summary>Example with ESLint 9 and 10 (flat config)</summary>
+
+```javascript
+import noSpreadInReduce from 'eslint-plugin-no-spread-in-reduce';
+
+export default [
+	{
+		plugins: {
+			'no-spread-in-reduce': noSpreadInReduce,
+		},
+		rules: {
+			'no-spread-in-reduce/no-spread-in-reduce': 'error',
+		},
+	},
+];
+```
+
+</details>
+
+<details>
+  <summary>Example with ESLint 8 (legacy config)</summary>
+
+```json
+{
+	"plugins": ["no-spread-in-reduce"],
+	"rules": {
+		"no-spread-in-reduce/no-spread-in-reduce": "error"
+	}
+}
+```
+
+</details>
+
 ## Background
 
 Generally speaking, the [spread syntax](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax) (the `...` part in the expression `[...accumulator, value]`) enumerates over the values yielded by an object's Iterator implementation. When spreading an Array into another Array, this means _looping_ over all the values within that array.
