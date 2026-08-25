@@ -1,10 +1,21 @@
 # eslint-plugin-no-spread-in-reduce
 
-## What this elint rule does
+## What this eslint rule does
 
-This [eslint](https://eslint.org/) rule detects when a [`reduce`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce) call returns a value that [spreads](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax) the [accumulator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce#accumulator) into the return value. Code written in this way is often [accidentally quadratric](https://www.tumblr.com/accidentallyquadratic). This rule helps to detect those slow paths so they can be rewritten in a more efficient manner.
+This [eslint](https://eslint.org/) rule detects when a [`reduce`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce) call returns a value that [spreads](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax) the [accumulator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce#accumulator) into the return value. Code written in this way is often [accidentally quadratic](https://www.tumblr.com/accidentallyquadratic). This rule helps to detect those slow paths so they can be rewritten in a more efficient manner.
 
 ## Usage
+
+```bash
+# npm
+npm install --save-dev eslint-plugin-no-spread-in-reduce
+
+# yarn
+yarn add --dev eslint-plugin-no-spread-in-reduce
+
+# pnpm
+todo
+```
 
 <details open>
   <summary>Example with ESLint 9 and 10 (flat config)</summary>
